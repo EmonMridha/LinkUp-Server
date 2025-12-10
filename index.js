@@ -1,7 +1,7 @@
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
-const { MongoClient, ServerApiVersion } = require('mongodb');
+const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 dotenv.config();
 
 const app = express();
@@ -27,15 +27,51 @@ async function run() {
 
         const postsCollection = client.db('LinkUp').collection('Posts')
 
+        // Post 
         app.post('/posts', async (req, res) => {
             const postData = req.body;
+            postData.createdAt = new Date();
+            postData.likes = 0
+            postData.comments = 0
+            postData.shares = 0
+            postData.likedBy=[]
             const result = await postsCollection.insertOne(postData) // Sending the data to the database and saving the confirmation message here
             res.send(result) // Sending the confirmation message to the client
         })
 
+        // Get all the posts
         app.get('/posts', async (req, res) => {
             const result = await postsCollection.find().toArray(); // Getting all the posts data here and saving here
             res.send(result)// Sending all the post data to the client
+        })
+
+        // Add Like
+        app.patch('/posts/like/:id', async (req, res) => {
+            const id = req.params.id; // Storing the id form the request url
+            const userEmail = req.body.email; // Storing the email form the request body
+
+            try {
+                const post = await postsCollection.findOne({ _id: new ObjectId(id) })
+
+                if (!post.likedBy?.includes(userEmail)) {
+                    const result = await postsCollection.updateOne(
+                        { _id: new ObjectId(id) },
+                        { $inc: { likes: 1 }, $push: { likedBy: userEmail } } // Increase like by
+
+                    )
+
+                    res.send(result);
+                } else {
+                    res.send({ message: 'User already liked' })
+                }
+            }
+            catch (error) {
+                console.log(error);
+                res.status(500).send({ message: 'Failed to like post' })
+            }
+
+
+
         })
 
 
