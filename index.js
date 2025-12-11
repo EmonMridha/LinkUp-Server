@@ -7,7 +7,6 @@ dotenv.config();
 const app = express();
 const port = process.env.PORT || 5000;
 
-
 const uri = `mongodb+srv://${process.env.DB_USER}:${process.env.DB_PASS}@cluster0.v9x5iie.mongodb.net/?appName=Cluster0`;
 
 // Create a MongoClient with a MongoClientOptions object to set the Stable API version
@@ -34,7 +33,7 @@ async function run() {
             postData.likes = 0
             postData.comments = 0
             postData.shares = 0
-            postData.likedBy=[]
+            postData.likedBy = []
             const result = await postsCollection.insertOne(postData) // Sending the data to the database and saving the confirmation message here
             res.send(result) // Sending the confirmation message to the client
         })
@@ -51,27 +50,34 @@ async function run() {
             const userEmail = req.body.email; // Storing the email form the request body
 
             try {
-                const post = await postsCollection.findOne({ _id: new ObjectId(id) })
+                const post = await postsCollection.findOne({ _id: new ObjectId(id) });
 
-                if (!post.likedBy?.includes(userEmail)) {
-                    const result = await postsCollection.updateOne(
-                        { _id: new ObjectId(id) },
-                        { $inc: { likes: 1 }, $push: { likedBy: userEmail } } // Increase like by
+                let update;
 
-                    )
-
-                    res.send(result);
+                if (post.likedBy?.includes(userEmail)) {
+                    update = {
+                        $inc: { likes: -1 },
+                        $pull: { likedBy: userEmail }
+                    };
                 } else {
-                    res.send({ message: 'User already liked' })
+                    update = {
+                        $inc: { likes: 1 },
+                        $push: { likedBy: userEmail }
+                    }
                 }
+                const result = await postsCollection.updateOne(
+                    { _id: new ObjectId(id) },
+                    update
+                ); // Updating the post with update variable
+                
+                const updatedPost = await postsCollection.findOne({ _id: new ObjectId(id) }) // Fetching the updated post from database
+
+                // Send updated likes count back
+                res.send({ likes: updatedPost.likes,likedBy:updatedPost.likedBy }); // Only sending the likes key to the client from the updatedPost
+
+            } catch (error) {
+                res.status(500).send({ message: 'Failed to toggle like' });
             }
-            catch (error) {
-                console.log(error);
-                res.status(500).send({ message: 'Failed to like post' })
-            }
-
-
-
         })
 
 
